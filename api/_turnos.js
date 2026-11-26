@@ -2,10 +2,15 @@
 /* Horario de atención de Bernardo y cálculo de turnos libres.
    Argentina no tiene horario de verano: siempre UTC-3. */
 
-// Lo que pidió Bernardo el 26/11/2026: lunes a viernes de 11 a 16. Día: 0 domingo … 6 sábado.
-// Las reuniones de Crew Legales (otra cuenta) se bloquean solas con CALENDARIOS_EXTRA (ver _google.js).
-const FRANJA = [['11:00', '16:00']];
-const HORARIO = { 1: FRANJA, 2: FRANJA, 3: FRANJA, 4: FRANJA, 5: FRANJA };
+// Lo que pidió Bernardo el 26/11/2026: lunes a viernes de 11 a 16, menos sus turnos fijos de Crew Legales
+// (martes y miércoles de 11 a 12, jueves de 13 a 14). Día: 0 domingo … 6 sábado.
+const HORARIO = {
+  1: [['11:00', '16:00']],                     // lunes
+  2: [['12:00', '16:00']],                     // martes (11 a 12 es Crew)
+  3: [['12:00', '16:00']],                     // miércoles (11 a 12 es Crew)
+  4: [['11:00', '13:00'], ['14:00', '16:00']], // jueves (13 a 14 es Crew)
+  5: [['11:00', '16:00']],                     // viernes
+};
 const DURACION_MIN = 60;
 const AVISO_MINIMO_H = 12;   // no se ofrecen turnos que empiecen antes de 12 horas
 const DIAS_ADELANTE = 21;
