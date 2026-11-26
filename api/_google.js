@@ -135,6 +135,11 @@ async function listarOcupadosPorEventos(token, calendarId, desde, hasta, ignorar
 }
 
 async function horariosOcupados(token, calendarId, desde, hasta, ignorar) {
+  const [propios, extra] = await Promise.all([ocupadosPropios(token, calendarId, desde, hasta, ignorar), ocupadosExtra(token, desde, hasta)]);
+  return propios.concat(extra);
+}
+
+async function ocupadosPropios(token, calendarId, desde, hasta, ignorar) {
   // con títulos a ignorar hay que mirar los eventos uno por uno (freeBusy no trae títulos)
   if (ignorar && ignorar.length) return listarOcupadosPorEventos(token, calendarId, desde, hasta, ignorar);
   try {
@@ -150,6 +155,28 @@ async function horariosOcupados(token, calendarId, desde, hasta, ignorar) {
     if (e instanceof ErrorGoogle && e.estado === 403) return listarOcupadosPorEventos(token, calendarId, desde, hasta);
     throw e;
   }
+}
+
+/* Lo ocupado en otros calendarios que Bernardo compartió con su cuenta (por ejemplo el de Crew Legales).
+   CALENDARIOS_EXTRA en Vercel: correos separados por coma. Alcanza con compartirlo como «ver solo disponible/ocupado».
+   Si uno no está compartido se avisa en el log y se sigue con el resto. */
+function calendariosExtra() {
+  return String(process.env.CALENDARIOS_EXTRA || '').split(',').map((s) => s.trim()).filter(Boolean);
+}
+async function ocupadosExtra(token, desde, hasta) {
+  const ids = calendariosExtra();
+  if (!ids.length) return [];
+  const r = await llamar(token, '/freeBusy', {
+    method: 'POST',
+    body: JSON.stringify({ timeMin: desde.toISOString(), timeMax: hasta.toISOString(), items: ids.map((id) => ({ id })) }),
+  });
+  const salida = [];
+  for (const id of ids) {
+    const cal = r.calendars && r.calendars[id];
+    if (!cal || (cal.errors && cal.errors.length)) { console.error('calendario extra sin acceso', id, cal && JSON.stringify(cal.errors)); continue; }
+    for (const b of cal.busy || []) salida.push({ inicio: new Date(b.start), fin: new Date(b.end) });
+  }
+  return salida;
 }
 
 async function crearEvento(token, calendarId, e) {
@@ -170,4 +197,4 @@ async function crearEvento(token, calendarId, e) {
   return { id: ev.id, meetUrl: ev.hangoutLink || (video && video.uri) || '' };
 }
 
-module.exports = { ALCANCES, ALCANCES_DRIVE, ALCANCES_GMAIL, ErrorGoogle, credenciales, urlPublica, urlAutorizacion, canjearCodigo, tokenDesdeRefresh, horariosOcupados, crearEvento };
+module.exports = { ALCANCES, ALCANCES_DRIVE, ALCANCES_GMAIL, ErrorGoogle, credenciales, urlPublica, urlAutorizacion, canjearCodigo, tokenDesdeRefresh, horariosOcupados, calendariosExtra, crearEvento };
