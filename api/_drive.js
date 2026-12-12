@@ -120,7 +120,11 @@ async function darAcceso(email) {
   const MENSAJE = 'Acá tenés los recursos del podcast Antes que se lave. Cada episodio suma uno nuevo en esta carpeta.';
   let aviso = 'aviso de Google Drive';
   try {
-    if (conGmail) {
+    if (process.env.ACCESO_URL) {
+      // los PDF los sube Bernardo a mano y drive.file no deja compartir una carpeta con archivos ajenos:
+      // el acceso lo da el Apps Script (docs/acceso-recursos.gs), que corre con una cuenta editora
+      await accesoPorScript(email);
+    } else if (conGmail) {
       try {
         await compartir(s.token, dr.recursosId, email, 'reader', null, false);
       } catch (e) {
@@ -145,6 +149,25 @@ async function darAcceso(email) {
   }
   await anotar(s.token, dr.planillaId, email, 'sí', aviso);
   return dr.recursosUrl;
+}
+
+async function accesoPorScript(email) {
+  const r = await fetch(process.env.ACCESO_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Apps Script lee el cuerpo crudo
+    body: JSON.stringify({ clave: process.env.ACCESO_CLAVE || '', email }),
+    redirect: 'follow',
+    signal: AbortSignal.timeout(15000),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.ok !== true) {
+    const e = new Error('Apps Script: ' + (j.error || r.status) + (j.detalle ? ' · ' + j.detalle : ''));
+    // un mail que Drive no acepta se le muestra a la persona como "probá con Gmail"; lo demás es falla nuestra
+    e.estado = j.error === 'drive' ? 400 : 502;
+    e.razon = 'script ' + (j.error || r.status);
+    throw e;
+  }
+  return j;
 }
 
 function anotar(tk, planillaId, email, acceso, aviso) {
