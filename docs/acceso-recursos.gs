@@ -59,3 +59,9 @@ function salida(o) {
 function probar() {
   Logger.log(DriveApp.getFolderById(RECURSOS).getName());
 }
+
+// Nunca se llama: está para que Apps Script pida el permiso completo de Drive (con solo getFolderById
+// pide solo lectura y la API responde "insufficient authentication scopes" al compartir).
+function permisoDeCompartir_() {
+  DriveApp.getFolderById(RECURSOS).addViewer('nadie@example.com');
+}
